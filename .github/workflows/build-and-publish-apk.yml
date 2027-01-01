@@ -39,23 +39,46 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              echo "::error::app/google-services.json fehlt! Bitte in GitHub unter Settings -> Secrets and variables -> Actions das Secret GOOGLE_SERVICES_JSON anlegen (Inhalt deiner Firebase google-services.json für com.aistudio.cyberweather.kzxvqm)."
+              exit 1
+            fi
           fi
 
-      - name: Generate ephemeral debug.keystore for CI debug APK
+      - name: Prepare debug.keystore (fixed secret if set, else ephemeral)
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=CyberWeather,C=CH"
+            if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+              printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=CyberWeather,C=CH"
+            fi
           fi
+          FINGERPRINTS="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA1:|SHA256:' || true)"
+          echo "=== Keystore Fingerprints (für Google Sign-In in Firebase Console eintragen) ==="
+          echo "$FINGERPRINTS"
+          {
+            echo "### Android Keystore Fingerprints"
+            echo '```'
+            echo "$FINGERPRINTS"
+            echo '```'
+            if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+              echo "> Hinweis: Temporärer Keystore — SHA-1 ändert sich bei jedem Lauf. Für festen SHA-1 Secret \`DEBUG_KEYSTORE_BASE64\` setzen."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build Android APK (Debug)
         run: |
