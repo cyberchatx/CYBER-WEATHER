@@ -53,6 +53,18 @@ firebase functions:secrets:set TEST_DEVICE_FCM_TOKEN
 firebase functions:secrets:set ALERT_WEBHOOK_URL
 ```
 
+4. *(Empfohlen für MET Norway & NWS Pflicht-User-Agent)* Kontakt-E-Mail setzen:
+
+```bash
+firebase functions:secrets:set WEATHER_CONTACT_EMAIL
+```
+
+5. *(Optional, nur bei kommerziellem Open-Meteo-Tarif)* API-Key serverseitig setzen:
+
+```bash
+firebase functions:secrets:set OPEN_METEO_API_KEY
+```
+
 *(Wenn kein `ALERT_WEBHOOK_URL` gesetzt werden soll, bitte vor dem Deploy einen leeren String setzen oder das Secret im Code optional behandeln — der Watchdog schickt dir auf jeden Fall einen FCM-Push an `TEST_DEVICE_FCM_TOKEN`.)*
 
 ---
@@ -63,7 +75,7 @@ firebase functions:secrets:set ALERT_WEBHOOK_URL
 firebase deploy --only firestore:rules,functions
 ```
 
-Nach dem Deploy laufen automatisch 5 geplante Cloud Functions (Region `europe-west6`):
+Nach dem Deploy laufen automatisch 8 geplante Cloud Functions (Region `europe-west6`):
 
 | Funktion | Intervall | Aufgabe |
 |---|---|---|
@@ -72,6 +84,9 @@ Nach dem Deploy laufen automatisch 5 geplante Cloud Functions (Region `europe-we
 | `hourlyCollector` | stündlich | 20 Flughäfen weltweit (Open-Meteo + METAR `aviationweather.gov`) für „Unsere Trefferquote“ |
 | `dailyPreviousRunsWeights` | täglich 01:30 UTC | Open-Meteo Previous Runs API für Startgewichte & Bias-Korrektur |
 | `heartbeatWatchdog5m` | alle 5 Min. | Totmannschalter: Alarm an dich, falls > 15 Min. kein erfolgreicher Lauf erfolgt (30 Min. Cooldown) |
+| `multiSourceIngestHourly` | stündlich (`15 * * * *`) | Unabhängige Adapter (`open_meteo`, `met_norway`, `bright_sky_dwd`, `nws_gov`), Fallback, MAD-Ausreisser, idempotente Prognose-Speicherung & `adapter_health_server` |
+| `evaluateAndLearnCycle` | alle 6 h (`30 */6 * * *`) | Fehleranalyse über 4 Horizonte (`0_6h`, `6_24h`, `1_3d`, `4_7d`), gedämpftes Selbstlernen, 3-Zyklen-Schattenbetrieb & automatischer Rollback (> 5 % in 3 Zyklen) |
+| `compactOldDataDaily` | täglich 03:15 UTC | Verdichtet Roh-Fehlerdaten älter als 90 Tage in `error_rollups_server` zur Kostenbegrenzung |
 
 ---
 

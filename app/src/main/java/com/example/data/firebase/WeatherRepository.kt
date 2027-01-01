@@ -1,8 +1,13 @@
 package com.example.data.firebase
 
+import com.example.data.model.AdapterHealthRecord
+import com.example.data.model.AggregatedForecastRecord
+import com.example.data.model.AuditLogRecord
 import com.example.data.model.CollectionRun
+import com.example.data.model.ErrorRecord
 import com.example.data.model.ForecastRecord
 import com.example.data.model.MixForecastRecord
+import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ModelWeightSnapshot
 import com.example.data.model.ObservationRecord
 import com.example.data.model.RiskCellSnapshot
@@ -139,6 +144,71 @@ class WeatherRepository(
                 .snapshots()
                 .map { snap -> snap.toObjects(SystemHeartbeat::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
                 .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeModelVersions(limit: Long = 20): Flow<List<ModelVersionRecord>> = flow {
+        val uid = requireUserId()
+        val path = "model_versions_server"
+        emitAll(
+            db.collection(path)
+                .orderBy("createdAtEpochSec", Query.Direction.DESCENDING)
+                .limit(limit)
+                .snapshots()
+                .map { snap -> snap.toObjects(ModelVersionRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeAuditLogs(limit: Long = 30): Flow<List<AuditLogRecord>> = flow {
+        val uid = requireUserId()
+        val path = "logs_server"
+        emitAll(
+            db.collection(path)
+                .orderBy("timestampEpochSec", Query.Direction.DESCENDING)
+                .limit(limit)
+                .snapshots()
+                .map { snap -> snap.toObjects(AuditLogRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeErrors(limit: Long = 250): Flow<List<ErrorRecord>> = flow {
+        val uid = requireUserId()
+        val path = "errors_server"
+        emitAll(
+            db.collection(path)
+                .orderBy("obsEpochSec", Query.Direction.DESCENDING)
+                .limit(limit)
+                .snapshots()
+                .map { snap -> snap.toObjects(ErrorRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeAdapterHealth(): Flow<List<AdapterHealthRecord>> = flow {
+        val uid = requireUserId()
+        val path = "adapter_health_server"
+        emitAll(
+            db.collection(path)
+                .snapshots()
+                .map { snap -> snap.toObjects(AdapterHealthRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeAggregatedForecast(locationId: String): Flow<AggregatedForecastRecord?> = flow {
+        val uid = requireUserId()
+        val safeId = locationId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
+        val path = "aggregated_forecasts_server/$safeId"
+        emitAll(
+            db.collection("aggregated_forecasts_server").document(safeId)
+                .snapshots()
+                .map { snap ->
+                    if (snap.exists()) snap.toObject(AggregatedForecastRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    else null
+                }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.GET, path, uid) }
         )
     }
 

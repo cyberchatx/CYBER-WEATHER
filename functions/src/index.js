@@ -27,12 +27,15 @@ import { fetchLiveMeteoAlarmFeed, evaluateFeedForCell, METEOALARM_SOURCE_LABEL }
 import { computeCellRisk, detectWidespreadFreezingRainCells, RISK_LABEL_NON_OFFICIAL } from "./risk.js";
 import { decideNotificationAction, resolvePushTarget, evaluateWatchdog } from "./notifications.js";
 import { runHourlyCollection, runDailyPreviousRunsWeights } from "./collector.js";
+import { runMultiSourceIngest, runEvaluateAndLearnCycle, runCompactionJob } from "./adaptive_jobs.js";
 
 const REGION = "europe-west6"; // Zürich
 const DATABASE_ID = "ai-studio-android-cyberwea-39b6b8cf-3660-4696-965b-752a831d41c0";
 
 const TEST_DEVICE_FCM_TOKEN = defineSecret("TEST_DEVICE_FCM_TOKEN");
 const ALERT_WEBHOOK_URL = defineSecret("ALERT_WEBHOOK_URL");
+const WEATHER_CONTACT_EMAIL = defineSecret("WEATHER_CONTACT_EMAIL");
+const OPEN_METEO_API_KEY = defineSecret("OPEN_METEO_API_KEY");
 
 const app = initializeApp();
 const db = getFirestore(app, DATABASE_ID);
@@ -508,3 +511,85 @@ export const heartbeatWatchdog5m = onSchedule(
     }
   }
 );
+
+// =============================================================================
+// 6. MULTI-SOURCE ADAPTIVE INGEST (hourly — Open-Meteo, MET Norway, Bright Sky, NWS)
+// =============================================================================
+export const multiSourceIngestHourly = onSchedule(
+  {
+    region: REGION,
+    schedule: "15 * * * *",
+    timeZone: "UTC",
+    memory: "512MiB",
+    timeoutSeconds: 300,
+    secrets: [WEATHER_CONTACT_EMAIL, OPEN_METEO_API_KEY],
+  },
+  async () => {
+    try {
+      const res = await runMultiSourceIngest(db, {
+        contactEmail: WEATHER_CONTACT_EMAIL.value() || "",
+        openMeteoApiKey: OPEN_METEO_API_KEY.value() || "",
+      });
+      await recordHeartbeat(
+        "multi_source_ingest",
+        res.aggregatedSaved > 0,
+        `v=${res.activeVersionId}, +${res.forecastsSaved} FC, ${res.aggregatedSaved} Mix, ${res.adapterErrorCount} Adapter-Fehler`
+      );
+    } catch (err) {
+      logger.error("multiSourceIngestHourly failed", err);
+      await recordHeartbeat("multi_source_ingest", false, err.message);
+      throw err;
+    }
+  }
+);
+
+// =============================================================================
+// 7. EVALUATION, SHADOW LEARNING & AUTO-ROLLBACK (every 6 hours)
+// =============================================================================
+export const evaluateAndLearnCycle = onSchedule(
+  {
+    region: REGION,
+    schedule: "30 */6 * * *",
+    timeZone: "UTC",
+    memory: "512MiB",
+    timeoutSeconds: 300,
+  },
+  async () => {
+    try {
+      const res = await runEvaluateAndLearnCycle(db);
+      await recordHeartbeat(
+        "evaluate_and_learn",
+        true,
+        `${res.action} (aktiv=${res.activeVersionId}, +${res.errorsSaved} Fehler, ${res.errorsDup} Dup)`
+      );
+    } catch (err) {
+      logger.error("evaluateAndLearnCycle failed", err);
+      await recordHeartbeat("evaluate_and_learn", false, err.message);
+      throw err;
+    }
+  }
+);
+
+// =============================================================================
+// 8. DAILY 90-DAY RAW ERROR COMPACTION (cost control)
+// =============================================================================
+export const compactOldDataDaily = onSchedule(
+  {
+    region: REGION,
+    schedule: "15 3 * * *",
+    timeZone: "UTC",
+    memory: "512MiB",
+    timeoutSeconds: 300,
+  },
+  async () => {
+    try {
+      const res = await runCompactionJob(db);
+      await recordHeartbeat("data_compaction", true, `${res.compacted} verdichtet -> ${res.rollupsUpdated} Rollups`);
+    } catch (err) {
+      logger.error("compactOldDataDaily failed", err);
+      await recordHeartbeat("data_compaction", false, err.message);
+      throw err;
+    }
+  }
+);
+

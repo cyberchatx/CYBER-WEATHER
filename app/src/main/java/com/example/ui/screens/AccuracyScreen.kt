@@ -56,6 +56,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.ErrorRecord
+import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ModelWeightSnapshot
 import com.example.data.model.Region
 import com.example.data.model.SloganEvaluation
@@ -85,6 +87,8 @@ fun AccuracyScreen(
     selectedRegionFilter: Region?,
     onSelectRegionFilter: (Region?) -> Unit,
     onSaveConfig: (VerificationConfig, (Result<Unit>) -> Unit) -> Unit,
+    errorsState: UiState<List<ErrorRecord>> = UiState.Success(emptyList()),
+    modelVersionsState: UiState<List<ModelVersionRecord>> = UiState.Success(emptyList()),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -235,6 +239,14 @@ fun AccuracyScreen(
                     Text(msg, style = MaterialTheme.typography.bodyMedium, color = CyberCyan, modifier = Modifier.padding(10.dp))
                 }
             }
+        }
+
+        // Adaptive Multi-Source Error Analysis (4 horizons + Shadow 3-cycle progress)
+        item {
+            AdaptiveAccuracyCard(
+                errorsState = errorsState,
+                modelVersionsState = modelVersionsState
+            )
         }
 
         // Region Filter Chips

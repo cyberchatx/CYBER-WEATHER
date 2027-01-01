@@ -48,10 +48,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.AdapterHealthRecord
+import com.example.data.model.AuditLogRecord
 import com.example.data.model.CollectionGap
 import com.example.data.model.CollectionRun
 import com.example.data.model.ForecastRecord
 import com.example.data.model.MixForecastRecord
+import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ObservationRecord
 import com.example.data.model.StationRegistry
 import com.example.data.model.SystemHeartbeat
@@ -93,6 +96,9 @@ fun StatusScreen(
     onLoadFcmToken: () -> Unit,
     onTriggerExternalCron: (String, String) -> Unit,
     onSignOut: () -> Unit,
+    adapterHealthState: UiState<List<AdapterHealthRecord>> = UiState.Success(emptyList()),
+    modelVersionsState: UiState<List<ModelVersionRecord>> = UiState.Success(emptyList()),
+    auditLogsState: UiState<List<AuditLogRecord>> = UiState.Success(emptyList()),
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
@@ -252,6 +258,15 @@ fun StatusScreen(
                     }
                 }
             }
+        }
+
+        // Adaptive Adapter Health, Model Versions & Audit Logs
+        item {
+            AdaptiveSystemHealthCard(
+                adapterHealthState = adapterHealthState,
+                modelVersionsState = modelVersionsState,
+                auditLogsState = auditLogsState
+            )
         }
 
         // Server-Only Firestore Feed (written exclusively by Node.js Admin SDK)

@@ -304,6 +304,95 @@ data class SystemHeartbeat(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ModelVersionRecord(
+    @DocumentId val id: String = "",
+    val versionId: String = "",
+    val status: String = "ACTIVE", // ACTIVE | SHADOW | VALIDATED_PREVIOUS | ROLLED_BACK | REJECTED
+    val weights: Map<String, Double> = emptyMap(),
+    val usedLearning: Boolean = false,
+    val consecutiveBetterCycles: Long = 0L,
+    val consecutiveWorseCycles: Long = 0L,
+    val consecutiveRollbackCycles: Long = 0L,
+    val baselineError: Double? = null,
+    val lastActiveError: Double? = null,
+    val lastShadowError: Double? = null,
+    val lastCycleError: Double? = null,
+    val rollbackReason: String = "",
+    val note: String = "",
+    val createdAtEpochSec: Long = 0L,
+    val promotedAtEpochSec: Long = 0L,
+    val rolledBackAtEpochSec: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class AuditLogRecord(
+    @DocumentId val id: String = "",
+    val eventType: String = "",
+    val fromVersionId: String = "",
+    val toVersionId: String = "",
+    val reason: String = "",
+    val activeCycleError: Double? = null,
+    val shadowCycleError: Double? = null,
+    val degradePct: Double? = null,
+    val timestampEpochSec: Long = 0L,
+    val timestampUtc: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ErrorRecord(
+    @DocumentId val id: String = "",
+    val sourceId: String = "",
+    val locationId: String = "",
+    val region: String = Region.EUROPE.name,
+    val horizonBucket: String = "6_24h",
+    val parameter: String = "temperatureC",
+    val signedError: Double? = null,
+    val absError: Double? = null,
+    val brierTerm: Double? = null,
+    val windAngleErrorDeg: Double? = null,
+    val obsEpochSec: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class AdapterHealthRecord(
+    @DocumentId val id: String = "",
+    val sourceId: String = "",
+    val status: String = "OK", // OK | DEGRADED | CIRCUIT_OPEN
+    val consecutiveFailures: Long = 0L,
+    val circuitOpenUntilEpochSec: Long = 0L,
+    val lastSuccessEpochSec: Long = 0L,
+    val lastError: String = "",
+    val cacheHits: Long = 0L,
+    val requestsSent: Long = 0L,
+    val rateLimitHits: Long = 0L,
+    val updatedAtEpochSec: Long = 0L,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class AggregatedForecastRecord(
+    @DocumentId val id: String = "",
+    val locationId: String = "",
+    val city: String = "",
+    val region: String = Region.EUROPE.name,
+    val modelVersionId: String = "",
+    val activeWeights: Map<String, Double> = emptyMap(),
+    val sourcesAvailable: List<String> = emptyList(),
+    val degraded: Boolean = false,
+    val sourceErrors: List<String> = emptyList(),
+    val updatedAtEpochSec: Long = 0L,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
 // --- Live Transient Domain Models ---
 
 data class HourlyForecastPoint(

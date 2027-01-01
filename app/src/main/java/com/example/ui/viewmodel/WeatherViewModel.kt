@@ -6,15 +6,20 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.alerts.CyberWeatherGrid
 import com.example.data.engine.ScoringEngine
 import com.example.data.firebase.WeatherRepository
+import com.example.data.model.AdapterHealthRecord
+import com.example.data.model.AggregatedForecastRecord
 import com.example.data.model.AirportStation
+import com.example.data.model.AuditLogRecord
 import com.example.data.model.BucketEvaluationResult
 import com.example.data.model.CollectionGap
 import com.example.data.model.CollectionRun
+import com.example.data.model.ErrorRecord
 import com.example.data.model.ForecastRecord
 import com.example.data.model.GeocodedPlace
 import com.example.data.model.LocationTarget
 import com.example.data.model.MixForecastRecord
 import com.example.data.model.ModelSourceBasis
+import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ModelWeightSnapshot
 import com.example.data.model.ObservationRecord
 import com.example.data.model.Region
@@ -151,6 +156,34 @@ class WeatherViewModel(
     val systemHeartbeatsState: StateFlow<UiState<List<SystemHeartbeat>>> = repository.observeSystemHeartbeats()
         .map<List<SystemHeartbeat>, UiState<List<SystemHeartbeat>>> { UiState.Success(it) }
         .catch { err -> emit(unwrapFlowError("systemHeartbeats", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val modelVersionsState: StateFlow<UiState<List<ModelVersionRecord>>> = repository.observeModelVersions()
+        .map<List<ModelVersionRecord>, UiState<List<ModelVersionRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("modelVersions", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val auditLogsState: StateFlow<UiState<List<AuditLogRecord>>> = repository.observeAuditLogs()
+        .map<List<AuditLogRecord>, UiState<List<AuditLogRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("auditLogs", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val errorsState: StateFlow<UiState<List<ErrorRecord>>> = repository.observeErrors()
+        .map<List<ErrorRecord>, UiState<List<ErrorRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("errors", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val adapterHealthState: StateFlow<UiState<List<AdapterHealthRecord>>> = repository.observeAdapterHealth()
+        .map<List<AdapterHealthRecord>, UiState<List<AdapterHealthRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("adapterHealth", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val aggregatedForecastState: StateFlow<UiState<AggregatedForecastRecord?>> = _selectedTarget
+        .flatMapLatest { target ->
+            repository.observeAggregatedForecast(target.id)
+                .map<AggregatedForecastRecord?, UiState<AggregatedForecastRecord?>> { UiState.Success(it) }
+                .catch { err -> emit(unwrapFlowError("aggregatedForecast", err)) }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
     // Backwards-compatible alias pointing at server runs

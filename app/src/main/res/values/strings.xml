@@ -1,7 +1,11 @@
 <resources>
     <string name="app_name">CYBER WEATHER</string>
     <string name="nav_weather">Wetter</string>
-    <string name="nav_accuracy">Trefferquote</string>
+    <string name="nav_current">Aktuell</string>
+    <string name="nav_hourly">Stunden</string>
+    <string name="nav_7day">7 Tage</string>
+    <string name="nav_sources">Quellen</string>
+    <string name="nav_accuracy">Genauigkeit</string>
     <string name="nav_status">Status</string>
     <string name="auth_title">CYBER WEATHER</string>
     <string name="auth_subtitle">Verifizierbare Multi-Modell-Wetterdaten. Nur echte API-Prognosen &amp; METAR-Messwerte — null Schätzungen.</string>

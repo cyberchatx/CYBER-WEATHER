@@ -68,6 +68,42 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /errors_server/{errId} {
+      allow get: if isSignedIn() && isValidId(errId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /model_versions_server/{versionId} {
+      allow get: if isSignedIn() && isValidId(versionId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /logs_server/{logId} {
+      allow get: if isSignedIn() && isValidId(logId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /aggregated_forecasts_server/{aggId} {
+      allow get: if isSignedIn() && isValidId(aggId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /adapter_health_server/{adapterId} {
+      allow get: if isSignedIn() && isValidId(adapterId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /error_rollups_server/{rollupId} {
+      allow get: if isSignedIn() && isValidId(rollupId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
     // =========================================================================
     // INTERNAL ADMIN / WATCHDOG COLLECTIONS (no client read OR write)
     // =========================================================================
