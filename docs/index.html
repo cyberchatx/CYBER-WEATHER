@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CYBER WEATHER — Android APK Download</title>
+  <style>
+    :root {
+      --bg: #080c12;
+      --surface: #0f1622;
+      --border: #1e2d42;
+      --cyan: #00e5ff;
+      --emerald: #00e676;
+      --amber: #ffca28;
+      --red: #ff5252;
+      --text: #e6f1ff;
+      --muted: #8ea4c2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #102033 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+      padding: 24px 16px 48px;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 14px 0 6px;
+      font-size: clamp(2rem, 6vw, 3rem);
+      letter-spacing: 0.06em;
+      color: var(--text);
+    }
+    h1 span { color: var(--cyan); }
+    .subtitle {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+    .card {
+      background: rgba(15, 22, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: var(--cyan);
+      color: #061018;
+      font-weight: 800;
+      font-size: 1.05rem;
+      text-decoration: none;
+      letter-spacing: 0.03em;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn.disabled {
+      background: #1f2b3a;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+      font-size: 0.9rem;
+    }
+    .meta div {
+      background: #0a1019;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .meta label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 3px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85em;
+      color: var(--cyan);
+      word-break: break-all;
+    }
+    .warn {
+      border-color: rgba(255, 202, 40, 0.45);
+      background: rgba(255, 202, 40, 0.06);
+      font-size: 0.95rem;
+    }
+    .warn strong { color: var(--amber); }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+      color: var(--muted);
+    }
+    li { margin-bottom: 6px; }
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">Android · Direkt-Download · GitHub Pages</span>
+    <h1>CYBER <span>WEATHER</span></h1>
+    <p class="subtitle">Wettervorhersage, Risiko 1–10 (<strong>nicht amtlich</strong>) und amtliche Warnungen für Schweiz &amp; Liechtenstein.</p>
+
+    <section class="card">
+      <a id="download-btn" class="btn disabled" href="./cyber-weather.apk" download>APK wird gesucht …</a>
+      <p id="status-text" style="margin: 12px 0 0; color: var(--muted); font-size: 0.9rem;">
+        Build-Metadaten werden geladen …
+      </p>
+      <div id="build-meta" class="meta" hidden>
+        <div><label>Build-Typ</label><span id="meta-type">—</span></div>
+        <div><label>Zeitstempel (UTC)</label><span id="meta-date">—</span></div>
+        <div><label>Commit</label><code id="meta-commit">—</code></div>
+        <div><label>Dateigrösse</label><span id="meta-size">—</span></div>
+        <div style="grid-column: 1 / -1;"><label>SHA-256 Prüfsumme</label><code id="meta-sha">—</code></div>
+      </div>
+    </section>
+
+    <section class="card warn">
+      <strong>Kein Alarmdienst.</strong> Für Alarme MeteoSchweiz-App oder Alertswiss nutzen.
+      Eigene Risiko-Werte (1–10) sind ausdrücklich als <em>„nicht amtlich“</em> gekennzeichnet.
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0 0 8px; font-size: 1.15rem;">Installation auf Android</h2>
+      <ul>
+        <li>Tippe oben auf <strong>APK herunterladen</strong>.</li>
+        <li>Öffne die heruntergeladene Datei <code>cyber-weather.apk</code>.</li>
+        <li>Falls Android fragt, erlaube die Installation aus dieser Quelle (Browser/Dateimanager).</li>
+        <li>Melde dich in der App mit Google an — Firestore ist strikt <strong>nur lesend</strong> geschützt (unangemeldete Anfragen erhalten <code>HTTP 403</code>).</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2 style="margin: 0 0 8px; font-size: 1.15rem;">Datenquellen &amp; Schwellen</h2>
+      <ul>
+        <li>Prognosen &amp; Modelle: Open-Meteo (ECMWF IFS, AIFS, ICON, GFS, ICON-CH, AROME)</li>
+        <li>Messwerte: METAR von aviationweather.gov</li>
+        <li>Amtliche Warnungen: <strong>MeteoSchweiz via MeteoAlarm</strong> (Atom-Feed)</li>
+        <li>Risiko-Schwellen: abgeleitet aus MeteoSchweiz-Warnschwellen (Stand Mai 2021)</li>
+      </ul>
+    </section>
+
+    <footer>
+      CYBER WEATHER · Echte Daten · Keine KI-Wetterwerte · Keine Benutzerstandorte auf dem Server
+    </footer>
+  </main>
+
+  <script>
+    (async () => {
+      const btn = document.getElementById("download-btn");
+      const status = document.getElementById("status-text");
+      const meta = document.getElementById("build-meta");
+      try {
+        const res = await fetch("./build-info.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const info = await res.json();
+        btn.href = "./" + info.fileName;
+        btn.textContent = "APK herunterladen (" + info.fileName + ")";
+        btn.classList.remove("disabled");
+        document.getElementById("meta-type").textContent = info.buildType === "debug" ? "Debug (Sideload)" : String(info.buildType);
+        document.getElementById("meta-date").textContent = info.builtAtUtc;
+        document.getElementById("meta-commit").textContent = info.commit;
+        document.getElementById("meta-size").textContent = (info.sizeBytes / (1024 * 1024)).toFixed(2) + " MB";
+        document.getElementById("meta-sha").textContent = info.sha256;
+        status.textContent = "Aktueller Build bereit. Vor dem Installieren optional SHA-256 prüfen.";
+        meta.hidden = false;
+      } catch (_err) {
+        btn.textContent = "Noch kein APK-Build veröffentlicht";
+        status.textContent = "build-info.json nicht gefunden. Starte den GitHub-Actions-Workflow „Build & Publish CYBER WEATHER APK“.";
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+name: Build & Publish CYBER WEATHER APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure google-services.json exists (uses secret if not committed)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+
+      - name: Generate ephemeral debug.keystore for CI debug APK
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=CyberWeather,C=CH"
+          fi
+
+      - name: Build Android APK (Debug)
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Prepare public GitHub Pages site
+        run: |
+          rm -rf site
+          mkdir -p site
+          cp docs/index.html site/index.html
+          APK_PATH="$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" site/cyber-weather.apk
+          SHA256="$(sha256sum site/cyber-weather.apk | awk '{print $1}')"
+          SIZE_BYTES="$(stat -c%s site/cyber-weather.apk)"
+          BUILT_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          COMMIT_SHORT="$(git rev-parse --short HEAD)"
+          cat > site/build-info.json <<EOF
+          {
+            "fileName": "cyber-weather.apk",
+            "buildType": "debug",
+            "commit": "${COMMIT_SHORT}",
+            "builtAtUtc": "${BUILT_AT}",
+            "sizeBytes": ${SIZE_BYTES},
+            "sha256": "${SHA256}"
+          }
+          EOF
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

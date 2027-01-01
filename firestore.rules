@@ -1,0 +1,88 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net: Android app can ONLY read approved server collections.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // =========================================================================
+    // SERVER-ONLY SHARED COLLECTIONS (written exclusively by Cloud Functions / Admin SDK)
+    // Clients can READ when signed in, NEVER create / update / delete.
+    // =========================================================================
+
+    match /forecasts_server/{forecastId} {
+      allow get: if isSignedIn() && isValidId(forecastId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /observations_server/{obsId} {
+      allow get: if isSignedIn() && isValidId(obsId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /mix_forecasts_server/{mixId} {
+      allow get: if isSignedIn() && isValidId(mixId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /model_weights_server/{weightId} {
+      allow get: if isSignedIn() && isValidId(weightId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /collection_runs_server/{runId} {
+      allow get: if isSignedIn() && isValidId(runId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /risk_cells_server/{cellId} {
+      allow get: if isSignedIn() && isValidId(cellId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /system_heartbeats_server/{hbId} {
+      allow get: if isSignedIn() && isValidId(hbId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /verification_config_server/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // INTERNAL ADMIN / WATCHDOG COLLECTIONS (no client read OR write)
+    // =========================================================================
+
+    match /system_config_server/{docId} {
+      allow read, write: if false;
+    }
+
+    match /system_alerts_server/{docId} {
+      allow read, write: if false;
+    }
+
+    // Legacy user-scoped paths: locked down completely (app is strictly read-only!)
+    match /users/{userId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

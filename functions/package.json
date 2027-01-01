@@ -1,0 +1,19 @@
+{
+  "name": "cyber-weather-functions",
+  "version": "1.0.0",
+  "description": "Firebase Cloud Functions (Gen 2) backend for CYBER WEATHER: 5m MeteoAlarm CH/LI warnings, 30m 20km risk grid, FCM topic push, hourly 20-station collector, 15m watchdog.",
+  "main": "src/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "firebase emulators:start --only functions,firestore",
+    "deploy": "firebase deploy --only functions,firestore:rules"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "firebase-functions": "^6.3.2"
+  }
+}

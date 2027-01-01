@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CYBER WEATHER · Collector Status</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <div>
+          <p class="eyebrow">NODE.JS DATENSAMMLER · NUR SERVER SCHREIBT</p>
+          <h1>CYBER WEATHER Status</h1>
+        </div>
+        <button id="refreshBtn" class="btn">Aktualisieren</button>
+      </header>
+
+      <section id="errorBox" class="banner banner-error hidden"></section>
+
+      <section class="grid">
+        <article class="card">
+          <span class="label">LETZTER LAUF</span>
+          <strong id="lastRunAge" class="big">—</strong>
+          <span id="lastRunStatus" class="sub">Wird geladen…</span>
+        </article>
+        <article class="card">
+          <span class="label">LÜCKEN (&gt;90 MIN)</span>
+          <strong id="gapCount" class="big">—</strong>
+          <span class="sub">Zeitlücken &amp; fehlende Stationen</span>
+        </article>
+        <article class="card">
+          <span class="label">PROGNOSEN / MIX</span>
+          <strong id="savedCount" class="big">—</strong>
+          <span id="dupCount" class="sub">Duplikate: —</span>
+        </article>
+        <article class="card">
+          <span class="label">FEHLER LETZTER LAUF</span>
+          <strong id="errCount" class="big">—</strong>
+          <span id="dbId" class="sub">DB: —</span>
+        </article>
+      </section>
+
+      <section class="panel">
+        <h2>Erkannte Zeitlücken (Läufe)</h2>
+        <div id="runGapsList" class="list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Stationsabdeckung (20 Flughäfen)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Station</th>
+                <th>Region</th>
+                <th>METAR-Alter</th>
+                <th>Mix-Alter</th>
+                <th>+24h Mix</th>
+                <th>Warnungen</th>
+              </tr>
+            </thead>
+            <tbody id="stationsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Letzte Läufe &amp; Fehlerprotokoll</h2>
+        <div id="runsList" class="list"></div>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

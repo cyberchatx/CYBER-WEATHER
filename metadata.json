@@ -1,0 +1,6 @@
+{
+  "name": "CYBER WEATHER",
+  "description": "Verifizierbare Multi-Modell-Wetter-App mit echten Open-Meteo-Prognosen, METAR-Messwerten, Bias-Korrektur und öffentlicher Trefferquote.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "ForecastRecord": {
+      "title": "ForecastRecord",
+      "description": "Immutable, compact single-model forecast record tied to deterministic ID station_model_runKey_validKey.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "description": "ICAO station code or custom location key." },
+        "region": { "type": "string", "enum": ["EUROPE", "NORTH_AMERICA", "SOUTH_AMERICA", "ASIA", "AFRICA", "OCEANIA"] },
+        "model": { "type": "string", "description": "Open-Meteo model identifier." },
+        "runEpochSec": { "type": "integer", "description": "Unix epoch seconds of model run / fetch bucket." },
+        "validEpochSec": { "type": "integer", "description": "Unix epoch seconds of forecast valid time." },
+        "leadHours": { "type": "integer", "description": "Forecast lead time in hours." },
+        "tempC": { "type": "number", "description": "Forecast temperature in Celsius." },
+        "windKmh": { "type": "number", "description": "Forecast 10m wind speed in km/h." },
+        "precipMm": { "type": "number", "description": "Forecast precipitation in mm." },
+        "precipProbPct": { "type": "number", "description": "Forecast precipitation probability 0..100 when provided." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["stationId", "region", "model", "runEpochSec", "validEpochSec", "leadHours", "createdAt"]
+    },
+    "ObservationRecord": {
+      "title": "ObservationRecord",
+      "description": "Immutable METAR observation from aviationweather.gov.",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string", "description": "4-letter ICAO station identifier." },
+        "region": { "type": "string", "enum": ["EUROPE", "NORTH_AMERICA", "SOUTH_AMERICA", "ASIA", "AFRICA", "OCEANIA"] },
+        "obsEpochSec": { "type": "integer", "description": "Observation Unix epoch seconds." },
+        "tempC": { "type": "number", "description": "Observed temperature in Celsius." },
+        "windKmh": { "type": "number", "description": "Observed wind speed converted from knots to km/h." },
+        "windDirDeg": { "type": "integer", "description": "Wind direction degrees." },
+        "rainObserved": { "type": "boolean", "description": "True when METAR wxString or precipitation indicates rain/precip." },
+        "wxString": { "type": "string", "description": "Raw METAR weather code." },
+        "rawOb": { "type": "string", "description": "Raw METAR observation string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["stationId", "region", "obsEpochSec", "rainObserved", "rawOb", "createdAt"]
+    },
+    "CollectionRun": {
+      "title": "CollectionRun",
+      "description": "Audit log of a forecast & METAR collection execution.",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "description": "Collector source label." },
+        "status": { "type": "string", "enum": ["OK", "PARTIAL", "ERROR"] },
+        "stationsProcessed": { "type": "integer" },
+        "forecastsSaved": { "type": "integer" },
+        "forecastsSkippedDup": { "type": "integer" },
+        "observationsSaved": { "type": "integer" },
+        "observationsSkippedDup": { "type": "integer" },
+        "warningsFetched": { "type": "integer" },
+        "errorCount": { "type": "integer" },
+        "errors": { "type": "array" },
+        "durationMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["source", "status", "stationsProcessed", "forecastsSaved", "forecastsSkippedDup", "observationsSaved", "observationsSkippedDup", "errorCount", "createdAt"]
+    },
+    "ModelWeightSnapshot": {
+      "title": "ModelWeightSnapshot",
+      "description": "Evaluated model weights, bias correction, out-of-sample mix gate and error metrics per station/region, lead bucket and metric.",
+      "type": "object",
+      "properties": {
+        "scopeId": { "type": "string", "description": "Station ICAO code or REGION_<name>." },
+        "region": { "type": "string", "enum": ["EUROPE", "NORTH_AMERICA", "SOUTH_AMERICA", "ASIA", "AFRICA", "OCEANIA"] },
+        "metric": { "type": "string", "enum": ["TEMPERATURE", "WIND", "RAIN"] },
+        "leadBucketHours": { "type": "integer", "description": "24, 48, or 72." },
+        "model": { "type": "string" },
+        "sourceBasis": { "type": "string", "enum": ["PREVIOUS_RUNS_API", "LIVE_METAR_PAIRED"] },
+        "weight": { "type": "number" },
+        "bias": { "type": "number" },
+        "mae": { "type": "number" },
+        "rmse": { "type": "number" },
+        "brierScore": { "type": "number" },
+        "falseAlarmRate": { "type": "number" },
+        "sampleCount": { "type": "integer" },
+        "mixBeatsBestSingle": { "type": "boolean" },
+        "outOfSampleBestSingleMae": { "type": "number" },
+        "outOfSampleMixMae": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scopeId", "region", "metric", "leadBucketHours", "model", "sourceBasis", "weight", "sampleCount", "mixBeatsBestSingle", "updatedAt"]
+    },
+    "VerificationConfig": {
+      "title": "VerificationConfig",
+      "description": "User-managed audit confirmation settings for slogan gating (never overrides mathematical gates).",
+      "type": "object",
+      "properties": {
+        "independentAuditConfirmed": { "type": "boolean" },
+        "auditReportUrl": { "type": "string" },
+        "auditorName": { "type": "string" },
+        "auditConfirmedDateIso": { "type": "string" },
+        "leadingProviderMaeTemp": { "type": "number" },
+        "leadingProviderName": { "type": "string" },
+        "externalCollectorUrl": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["independentAuditConfirmed", "updatedAt"]
+    },
+    "MixForecastRecord": {
+      "title": "MixForecastRecord",
+      "description": "Immutable server-generated Mix-Prognose (or fallback best single model when out-of-sample mix gate fails).",
+      "type": "object",
+      "properties": {
+        "stationId": { "type": "string" },
+        "region": { "type": "string", "enum": ["EUROPE", "NORTH_AMERICA", "SOUTH_AMERICA", "ASIA", "AFRICA", "OCEANIA"] },
+        "runEpochSec": { "type": "integer" },
+        "validEpochSec": { "type": "integer" },
+        "leadHours": { "type": "integer" },
+        "tempC": { "type": "number" },
+        "tempUncertaintyC": { "type": "number" },
+        "tempUsedMix": { "type": "boolean" },
+        "tempSourceLabel": { "type": "string" },
+        "windKmh": { "type": "number" },
+        "windUncertaintyKmh": { "type": "number" },
+        "windUsedMix": { "type": "boolean" },
+        "precipMm": { "type": "number" },
+        "precipUsedMix": { "type": "boolean" },
+        "modelCount": { "type": "integer" },
+        "warningStatus": { "type": "string", "enum": ["ACTIVE", "VERIFIED_CLEAR", "NO_DATA"] },
+        "warningSource": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stationId", "region", "runEpochSec", "validEpochSec", "leadHours", "tempUsedMix", "warningStatus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/forecasts/{forecastId}": {
+      "schema": { "$ref": "#/entities/ForecastRecord" },
+      "description": "Immutable, compact single-model forecasts scoped per user."
+    },
+    "/users/{userId}/observations/{obsId}": {
+      "schema": { "$ref": "#/entities/ObservationRecord" },
+      "description": "Immutable METAR observations scoped per user."
+    },
+    "/users/{userId}/collection_runs/{runId}": {
+      "schema": { "$ref": "#/entities/CollectionRun" },
+      "description": "Immutable collection run status logs scoped per user."
+    },
+    "/users/{userId}/model_weights/{weightId}": {
+      "schema": { "$ref": "#/entities/ModelWeightSnapshot" },
+      "description": "Calculated model weights and verification scores."
+    },
+    "/users/{userId}/verification_config/{docId}": {
+      "schema": { "$ref": "#/entities/VerificationConfig" },
+      "description": "Independent audit confirmation link and collector endpoint config."
+    },
+    "/forecasts_server/{forecastId}": {
+      "schema": { "$ref": "#/entities/ForecastRecord" },
+      "description": "Server-only immutable single-model forecasts written exclusively by Node.js collector Admin SDK."
+    },
+    "/observations_server/{obsId}": {
+      "schema": { "$ref": "#/entities/ObservationRecord" },
+      "description": "Server-only immutable METAR observations written exclusively by Node.js collector Admin SDK."
+    },
+    "/mix_forecasts_server/{mixId}": {
+      "schema": { "$ref": "#/entities/MixForecastRecord" },
+      "description": "Server-only immutable Mix-Prognose snapshots (with out-of-sample gate & uncertainty)."
+    },
+    "/model_weights_server/{weightId}": {
+      "schema": { "$ref": "#/entities/ModelWeightSnapshot" },
+      "description": "Server-only model weights and out-of-sample verification scores."
+    },
+    "/collection_runs_server/{runId}": {
+      "schema": { "$ref": "#/entities/CollectionRun" },
+      "description": "Server-only audit log of /api/collect executions including errors and gaps."
+    }
+  }
+}

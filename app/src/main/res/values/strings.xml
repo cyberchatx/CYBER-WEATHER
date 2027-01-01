@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">CYBER WEATHER</string>
+    <string name="nav_weather">Wetter</string>
+    <string name="nav_accuracy">Trefferquote</string>
+    <string name="nav_status">Status</string>
+    <string name="auth_title">CYBER WEATHER</string>
+    <string name="auth_subtitle">Verifizierbare Multi-Modell-Wetterdaten. Nur echte API-Prognosen &amp; METAR-Messwerte — null Schätzungen.</string>
+    <string name="auth_button_google">Mit Google anmelden</string>
+    <string name="slogan_measuring">Wir messen uns</string>
+    <string name="slogan_world_best">Die zuverlässigste Wetter-App weltweit</string>
+    <string name="no_warning_data">Keine Warndaten</string>
+    <string name="verified_no_warning">Keine aktive Warnung (bestätigt durch Quelle)</string>
+    <string name="btn_collect_all">Alle 20 Stationen abrufen</string>
+    <string name="btn_refresh">Aktualisieren</string>
+    <string name="btn_sign_out">Abmelden</string>
+</resources>
