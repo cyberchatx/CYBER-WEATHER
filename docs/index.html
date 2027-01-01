@@ -144,7 +144,17 @@
         <div><label>Zeitstempel (UTC)</label><span id="meta-date">—</span></div>
         <div><label>Commit</label><code id="meta-commit">—</code></div>
         <div><label>Dateigrösse</label><span id="meta-size">—</span></div>
-        <div style="grid-column: 1 / -1;"><label>SHA-256 Prüfsumme</label><code id="meta-sha">—</code></div>
+        <div style="grid-column: 1 / -1;"><label>APK SHA-256 Prüfsumme</label><code id="meta-sha">—</code></div>
+        <div style="grid-column: 1 / -1;">
+          <label>Signatur SHA-1 (für Firebase Google Sign-In)</label>
+          <code id="meta-sign-sha1">—</code>
+          <button id="copy-sha1-btn" type="button" style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid rgba(0,229,255,0.45);background:#0f1d2e;color:#00e5ff;font-weight:600;cursor:pointer;">SHA-1 kopieren</button>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label>Signatur SHA-256</label>
+          <code id="meta-sign-sha256">—</code>
+          <button id="copy-sha256-btn" type="button" style="margin-top:8px;padding:8px 12px;border-radius:8px;border:1px solid rgba(0,229,255,0.45);background:#0f1d2e;color:#00e5ff;font-weight:600;cursor:pointer;">SHA-256 kopieren</button>
+        </div>
       </div>
     </section>
 
@@ -179,6 +189,21 @@
   </main>
 
   <script>
+    function wireCopy(buttonId, value) {
+      const el = document.getElementById(buttonId);
+      if (!el || !value) return;
+      el.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          const orig = el.textContent;
+          el.textContent = "Kopiert!";
+          setTimeout(() => { el.textContent = orig; }, 1600);
+        } catch (_e) {
+          window.prompt("Bitte manuell kopieren:", value);
+        }
+      });
+    }
+
     (async () => {
       const btn = document.getElementById("download-btn");
       const status = document.getElementById("status-text");
@@ -195,6 +220,10 @@
         document.getElementById("meta-commit").textContent = info.commit;
         document.getElementById("meta-size").textContent = (info.sizeBytes / (1024 * 1024)).toFixed(2) + " MB";
         document.getElementById("meta-sha").textContent = info.sha256;
+        document.getElementById("meta-sign-sha1").textContent = info.signingSha1 || "—";
+        document.getElementById("meta-sign-sha256").textContent = info.signingSha256 || "—";
+        wireCopy("copy-sha1-btn", info.signingSha1 || "");
+        wireCopy("copy-sha256-btn", info.signingSha256 || "");
         status.textContent = "Aktueller Build bereit. Vor dem Installieren optional SHA-256 prüfen.";
         meta.hidden = false;
       } catch (_err) {
