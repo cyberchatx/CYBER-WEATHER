@@ -1,0 +1,40 @@
+name: Weather Daily Learning, Rollback & Compaction (Spark)
+
+on:
+  schedule:
+    # Runs once daily at 02:15 UTC
+    - cron: '15 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cyber-weather-daily
+  cancel-in-progress: false
+
+jobs:
+  daily-learning-and-compaction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: jobs/package.json
+
+      - name: Install firebase-admin dependency (jobs only)
+        run: npm --prefix jobs install --no-audit --no-fund
+
+      - name: Run daily learning, rollback, backtest & compaction job
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIRESTORE_DATABASE_ID: ${{ secrets.FIRESTORE_DATABASE_ID }}
+          WEATHER_CONTACT_EMAIL: ${{ secrets.WEATHER_CONTACT_EMAIL }}
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+        run: node jobs/src/daily_job.js

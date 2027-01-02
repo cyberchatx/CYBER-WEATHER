@@ -439,6 +439,31 @@ data class LocationLearningStateRecord(
     val totalErrorsAnalyzed: Long = 0L
 )
 
+@Keep
+@IgnoreExtraProperties
+data class SparkUsageRecord(
+    @DocumentId val id: String = "",
+    val dateUtc: String = "",
+    val readsToday: Long = 0L,
+    val writesToday: Long = 0L,
+    val deletesToday: Long = 0L,
+    val bytesWrittenToday: Long = 0L,
+    val runsToday: Long = 0L,
+    val failuresToday: Long = 0L,
+    val readsPct: Double = 0.0,
+    val writesPct: Double = 0.0,
+    val deletesPct: Double = 0.0,
+    val storagePct: Double = 0.0,
+    val lastRunJobId: String = "",
+    val lastRunStatus: String = "",
+    val lastRunEpochSec: Long = 0L,
+    val lastRunUtc: String = "",
+    val consecutiveFailures: Long = 0L,
+    val missedHoursCaughtUp: Long = 0L,
+    val trackedLocationsCount: Long = 0L,
+    val lastError: String = ""
+)
+
 // --- Live Transient Domain Models ---
 
 data class HourlyForecastPoint(

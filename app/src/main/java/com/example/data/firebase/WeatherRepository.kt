@@ -249,6 +249,20 @@ class WeatherRepository(
         )
     }
 
+    fun observeSparkUsage(): Flow<com.example.data.model.SparkUsageRecord?> = flow {
+        val uid = requireUserId()
+        val path = "spark_usage_server/latest"
+        emitAll(
+            db.collection("spark_usage_server").document("latest")
+                .snapshots()
+                .map { snap ->
+                    if (snap.exists()) snap.toObject(com.example.data.model.SparkUsageRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    else null
+                }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.GET, path, uid) }
+        )
+    }
+
     /**
      * Saves the user's selected location rounded to 0.1° (~11 km privacy grid) into
      * their private `user_locations/{uid}` document so scheduled Cloud Functions can

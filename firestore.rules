@@ -134,6 +134,24 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /source_runs_server/{runId} {
+      allow get: if isSignedIn() && isValidId(runId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /daily_stats_server/{statId} {
+      allow get: if isSignedIn() && isValidId(statId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /spark_usage_server/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
     // =========================================================================
     // USER-OWNED ROUNDED LOCATION (0.1° privacy grid ONLY, strictly private to owner)
     // Used by Cloud Functions to fetch/verify/learn per chosen location even when app is closed.

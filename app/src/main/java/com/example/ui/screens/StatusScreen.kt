@@ -59,6 +59,7 @@ import com.example.data.model.MixForecastRecord
 import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ObservationRecord
 import com.example.data.model.RejectedConfigRecord
+import com.example.data.model.SparkUsageRecord
 import com.example.data.model.StationRegistry
 import com.example.data.model.SystemHeartbeat
 import com.example.data.model.VerificationConfig
@@ -105,6 +106,7 @@ fun StatusScreen(
     jobRunsState: UiState<List<JobRunRecord>> = UiState.Success(emptyList()),
     rejectedConfigsState: UiState<List<RejectedConfigRecord>> = UiState.Success(emptyList()),
     locationLearningStatesState: UiState<List<LocationLearningStateRecord>> = UiState.Success(emptyList()),
+    sparkUsageState: UiState<SparkUsageRecord?> = UiState.Success(null),
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
@@ -215,12 +217,12 @@ fun StatusScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Cloud Functions & Watchdog (nur Lesen)",
+                        text = "GitHub Actions Cron (Spark-Tarif, ohne Blaze)",
                         style = MaterialTheme.typography.titleMedium,
                         color = CyberTextPrimary
                     )
                     Text(
-                        text = "Die Android-App darf in Firestore nur lesen. Amtliche Warnungen (5 Min.), 20-km-Risikofelder (30 Min.), stündliche 20-Stationen-Sammlung und der 15-Min.-Ausfallalarm laufen serverseitig in Firebase Cloud Functions.",
+                        text = "Die Android-App liest Wetter- und Lerndaten nur aus Firestore (und schreibt nur ihren gerundeten 0.1°-Standort). Stündlicher Abruf/Vergleich sowie tägliches Lernen, Rollback und Datenverdichtung laufen per Node.js in GitHub Actions.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = CyberTextSecondary
                     )
@@ -274,7 +276,8 @@ fun StatusScreen(
                 auditLogsState = auditLogsState,
                 jobRunsState = jobRunsState,
                 rejectedConfigsState = rejectedConfigsState,
-                locationLearningStatesState = locationLearningStatesState
+                locationLearningStatesState = locationLearningStatesState,
+                sparkUsageState = sparkUsageState
             )
         }
 

@@ -18,3 +18,8 @@ local.properties
 debug.keystore
 .android-preview/
 *-debug.log
+*service-account*.json
+*firebase-adminsdk*.json
+jobs/node_modules
+jobs/.env
+

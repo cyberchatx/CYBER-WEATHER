@@ -1,0 +1,40 @@
+name: Weather Hourly Ingest & Verification (Spark)
+
+on:
+  schedule:
+    # Runs once every hour at :15 UTC (GitHub may delay a few minutes; missed hours are caught up automatically)
+    - cron: '15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cyber-weather-hourly
+  cancel-in-progress: false
+
+jobs:
+  hourly-ingest-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: jobs/package.json
+
+      - name: Install firebase-admin dependency (jobs only)
+        run: npm --prefix jobs install --no-audit --no-fund
+
+      - name: Run combined hourly forecast & verification job
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          FIRESTORE_DATABASE_ID: ${{ secrets.FIRESTORE_DATABASE_ID }}
+          WEATHER_CONTACT_EMAIL: ${{ secrets.WEATHER_CONTACT_EMAIL }}
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+        run: node jobs/src/hourly_job.js

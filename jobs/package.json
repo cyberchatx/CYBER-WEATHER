@@ -1,0 +1,17 @@
+{
+  "name": "cyber-weather-jobs",
+  "version": "1.0.0",
+  "description": "Spark-compatible Node.js background jobs for CYBER WEATHER executed via GitHub Actions cron (no Firebase Blaze / no Cloud Functions required).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "hourly": "node src/hourly_job.js",
+    "daily": "node src/daily_job.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0"
+  }
+}

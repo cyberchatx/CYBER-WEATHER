@@ -28,6 +28,7 @@ import com.example.data.model.Region
 import com.example.data.model.RejectedConfigRecord
 import com.example.data.model.RiskCellSnapshot
 import com.example.data.model.SloganEvaluation
+import com.example.data.model.SparkUsageRecord
 import com.example.data.model.StationDashboardState
 import com.example.data.model.StationRegistry
 import com.example.data.model.SystemHeartbeat
@@ -202,6 +203,11 @@ class WeatherViewModel(
     val locationLearningStatesState: StateFlow<UiState<List<LocationLearningStateRecord>>> = repository.observeLocationLearningStates()
         .map<List<LocationLearningStateRecord>, UiState<List<LocationLearningStateRecord>>> { UiState.Success(it) }
         .catch { err -> emit(unwrapFlowError("locationLearningStates", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val sparkUsageState: StateFlow<UiState<SparkUsageRecord?>> = repository.observeSparkUsage()
+        .map<SparkUsageRecord?, UiState<SparkUsageRecord?>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("sparkUsage", err)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
     // Backwards-compatible alias pointing at server runs

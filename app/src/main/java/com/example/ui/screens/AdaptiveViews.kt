@@ -58,6 +58,7 @@ import com.example.data.model.LocationLearningStateRecord
 import com.example.data.model.ModelForecastSeries
 import com.example.data.model.ModelVersionRecord
 import com.example.data.model.RejectedConfigRecord
+import com.example.data.model.SparkUsageRecord
 import com.example.data.model.StationDashboardState
 import com.example.ui.components.CyberFormatters
 import com.example.ui.theme.CyberAmber
@@ -909,6 +910,7 @@ fun AdaptiveSystemHealthCard(
     jobRunsState: UiState<List<JobRunRecord>> = UiState.Success(emptyList()),
     rejectedConfigsState: UiState<List<RejectedConfigRecord>> = UiState.Success(emptyList()),
     locationLearningStatesState: UiState<List<LocationLearningStateRecord>> = UiState.Success(emptyList()),
+    sparkUsageState: UiState<SparkUsageRecord?> = UiState.Success(null),
     modifier: Modifier = Modifier
 ) {
     val adapters = (adapterHealthState as? UiState.Success)?.data.orEmpty()
@@ -917,6 +919,7 @@ fun AdaptiveSystemHealthCard(
     val jobRuns = (jobRunsState as? UiState.Success)?.data.orEmpty()
     val rejectedConfigs = (rejectedConfigsState as? UiState.Success)?.data.orEmpty()
     val locStates = (locationLearningStatesState as? UiState.Success)?.data.orEmpty()
+    val sparkUsage = (sparkUsageState as? UiState.Success)?.data
     val latestByJob = remember(jobRuns) {
         jobRuns.groupBy { it.jobId }.mapValues { (_, list) -> list.maxByOrNull { it.finishedAtEpochSec } }
     }
@@ -936,11 +939,43 @@ fun AdaptiveSystemHealthCard(
                 Text("Adapter-Status, Versionen & Audit-Logs", style = MaterialTheme.typography.titleMedium, color = CyberTextPrimary)
             }
 
+            // Spark Free Tier Usage & GitHub Actions Proof
+            SectionHeaderLabel("SPARK-VERBRAUCH & GITHUB ACTIONS")
+            if (sparkUsage == null) {
+                Text(
+                    text = "Noch keine Daten in spark_usage_server/latest — privates GitHub-Repo mit Cron-Workflows einrichten.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberTextMuted
+                )
+            } else {
+                val quotaColor = if (sparkUsage.writesPct >= 70.0 || sparkUsage.readsPct >= 70.0) CyberCrimson
+                else if (sparkUsage.writesPct >= 40.0 || sparkUsage.readsPct >= 40.0) CyberAmber
+                else CyberEmerald
+                Text(
+                    text = "• Letzter Lauf: ${sparkUsage.lastRunJobId.ifBlank { "—" }} (${sparkUsage.lastRunStatus}) · ${CyberFormatters.formatLocalTime(sparkUsage.lastRunEpochSec)} · Orte: ${sparkUsage.trackedLocationsCount}/5 · Nachholung: ${sparkUsage.missedHoursCaughtUp}h",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                    color = if (sparkUsage.lastRunStatus == "OK") CyberEmerald else if (sparkUsage.lastRunStatus == "PARTIAL") CyberAmber else CyberCrimson
+                )
+                Text(
+                    text = "• Tagesverbrauch (${sparkUsage.dateUtc}): Reads ${sparkUsage.readsToday} (${sparkUsage.readsPct}%) · Writes ${sparkUsage.writesToday} (${sparkUsage.writesPct}%) · Deletes ${sparkUsage.deletesToday} (${sparkUsage.deletesPct}%)",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                    color = quotaColor
+                )
+                Text(
+                    text = "• Läufe heute: ${sparkUsage.runsToday} · Fehlschläge heute: ${sparkUsage.failuresToday} · Fehlerfolge: ${sparkUsage.consecutiveFailures}" +
+                        if (sparkUsage.lastError.isNotBlank()) " · ${sparkUsage.lastError}" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (sparkUsage.consecutiveFailures > 0 || sparkUsage.failuresToday > 0) CyberCrimson else CyberTextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             // Job Runs & Comparisons Proof (per scheduled job)
             SectionHeaderLabel("LETZTE JOB-LÄUFE & VERGLEICHE")
             if (latestByJob.isEmpty()) {
                 Text(
-                    text = "Noch keine Läufe in job_runs_server — Cloud Functions müssen zuerst deployt werden.",
+                    text = "Noch keine Läufe in job_runs_server — GitHub Actions Cron wurde noch nicht ausgeführt.",
                     style = MaterialTheme.typography.labelSmall,
                     color = CyberTextMuted
                 )
