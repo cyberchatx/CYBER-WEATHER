@@ -27,7 +27,12 @@ import { fetchLiveMeteoAlarmFeed, evaluateFeedForCell, METEOALARM_SOURCE_LABEL }
 import { computeCellRisk, detectWidespreadFreezingRainCells, RISK_LABEL_NON_OFFICIAL } from "./risk.js";
 import { decideNotificationAction, resolvePushTarget, evaluateWatchdog } from "./notifications.js";
 import { runHourlyCollection, runDailyPreviousRunsWeights } from "./collector.js";
-import { runMultiSourceIngest, runEvaluateAndLearnCycle, runCompactionJob } from "./adaptive_jobs.js";
+import {
+  runMultiSourceIngest,
+  runHourlyVerificationJob,
+  runDailyLearningAndHealingJob,
+  runCompactionJob,
+} from "./adaptive_jobs.js";
 
 const REGION = "europe-west6"; // Zürich
 const DATABASE_ID = "ai-studio-android-cyberwea-39b6b8cf-3660-4696-965b-752a831d41c0";
@@ -530,11 +535,7 @@ export const multiSourceIngestHourly = onSchedule(
         contactEmail: WEATHER_CONTACT_EMAIL.value() || "",
         openMeteoApiKey: OPEN_METEO_API_KEY.value() || "",
       });
-      await recordHeartbeat(
-        "multi_source_ingest",
-        res.aggregatedSaved > 0,
-        `v=${res.activeVersionId}, +${res.forecastsSaved} FC, ${res.aggregatedSaved} Mix, ${res.adapterErrorCount} Adapter-Fehler`
-      );
+      logger.info("multiSourceIngestHourly completed", res);
     } catch (err) {
       logger.error("multiSourceIngestHourly failed", err);
       await recordHeartbeat("multi_source_ingest", false, err.message);
@@ -544,34 +545,53 @@ export const multiSourceIngestHourly = onSchedule(
 );
 
 // =============================================================================
-// 7. EVALUATION, SHADOW LEARNING & AUTO-ROLLBACK (every 6 hours)
+// 7. HOURLY VERIFICATION (expired target times vs nearest real weather station)
 // =============================================================================
-export const evaluateAndLearnCycle = onSchedule(
+export const hourlyVerificationJob = onSchedule(
   {
     region: REGION,
-    schedule: "30 */6 * * *",
+    schedule: "45 * * * *",
     timeZone: "UTC",
     memory: "512MiB",
     timeoutSeconds: 300,
   },
   async () => {
     try {
-      const res = await runEvaluateAndLearnCycle(db);
-      await recordHeartbeat(
-        "evaluate_and_learn",
-        true,
-        `${res.action} (aktiv=${res.activeVersionId}, +${res.errorsSaved} Fehler, ${res.errorsDup} Dup)`
-      );
+      const res = await runHourlyVerificationJob(db);
+      logger.info("hourlyVerificationJob completed", res);
     } catch (err) {
-      logger.error("evaluateAndLearnCycle failed", err);
-      await recordHeartbeat("evaluate_and_learn", false, err.message);
+      logger.error("hourlyVerificationJob failed", err);
+      await recordHeartbeat("hourly_verification", false, err.message);
       throw err;
     }
   }
 );
 
 // =============================================================================
-// 8. DAILY 90-DAY RAW ERROR COMPACTION (cost control)
+// 8. DAILY SELF-LEARNING, ROLLBACK, DIAGNOSIS, BACKTEST & SHADOW MODE (02:00 UTC)
+// =============================================================================
+export const dailyLearningJob = onSchedule(
+  {
+    region: REGION,
+    schedule: "0 2 * * *",
+    timeZone: "UTC",
+    memory: "512MiB",
+    timeoutSeconds: 300,
+  },
+  async () => {
+    try {
+      const res = await runDailyLearningAndHealingJob(db);
+      logger.info("dailyLearningJob completed", res);
+    } catch (err) {
+      logger.error("dailyLearningJob failed", err);
+      await recordHeartbeat("daily_learning", false, err.message);
+      throw err;
+    }
+  }
+);
+
+// =============================================================================
+// 9. DAILY 90-DAY RAW ERROR COMPACTION (cost control)
 // =============================================================================
 export const compactOldDataDaily = onSchedule(
   {
@@ -584,7 +604,7 @@ export const compactOldDataDaily = onSchedule(
   async () => {
     try {
       const res = await runCompactionJob(db);
-      await recordHeartbeat("data_compaction", true, `${res.compacted} verdichtet -> ${res.rollupsUpdated} Rollups`);
+      logger.info("compactOldDataDaily completed", res);
     } catch (err) {
       logger.error("compactOldDataDaily failed", err);
       await recordHeartbeat("data_compaction", false, err.message);

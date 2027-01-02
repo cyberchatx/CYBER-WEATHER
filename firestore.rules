@@ -104,6 +104,59 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    match /evaluations_server/{evalId} {
+      allow get: if isSignedIn() && isValidId(evalId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /aggregated_forecasts_archive_server/{archId} {
+      allow get: if isSignedIn() && isValidId(archId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /location_learning_state_server/{locId} {
+      allow get: if isSignedIn() && isValidId(locId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /rejected_configs_server/{rejId} {
+      allow get: if isSignedIn() && isValidId(rejId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    match /job_runs_server/{runId} {
+      allow get: if isSignedIn() && isValidId(runId);
+      allow list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // =========================================================================
+    // USER-OWNED ROUNDED LOCATION (0.1° privacy grid ONLY, strictly private to owner)
+    // Used by Cloud Functions to fetch/verify/learn per chosen location even when app is closed.
+    // =========================================================================
+
+    function validRoundedLocation(data) {
+      return data.keys().hasAll(['locationId', 'latRounded', 'lonRounded', 'enabled', 'region', 'countryCode', 'label'])
+        && data.keys().hasOnly(['locationId', 'latRounded', 'lonRounded', 'enabled', 'region', 'countryCode', 'label', 'stationIcao', 'updatedAtEpochSec'])
+        && data.locationId is string && data.locationId.size() >= 1 && data.locationId.size() <= 64 && data.locationId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.latRounded is number && data.latRounded >= -90 && data.latRounded <= 90
+        && data.lonRounded is number && data.lonRounded >= -180 && data.lonRounded <= 180
+        && data.enabled is bool
+        && data.label is string && data.label.size() <= 80
+        && data.countryCode is string && data.countryCode.size() <= 2
+        && data.region in ['EUROPE', 'NORTH_AMERICA', 'SOUTH_AMERICA', 'ASIA', 'AFRICA', 'OCEANIA'];
+    }
+
+    match /user_locations/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list, delete: if false;
+      allow create, update: if isSignedIn() && request.auth.uid == userId && validRoundedLocation(request.resource.data);
+    }
+
     // =========================================================================
     // INTERNAL ADMIN / WATCHDOG COLLECTIONS (no client read OR write)
     // =========================================================================
@@ -116,7 +169,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Legacy user-scoped paths: locked down completely (app is strictly read-only!)
+    // Legacy user-scoped paths: locked down completely
     match /users/{userId}/{document=**} {
       allow read, write: if false;
     }

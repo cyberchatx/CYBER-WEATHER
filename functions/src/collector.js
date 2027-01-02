@@ -3,7 +3,14 @@
  * Uses strictly real data from Open-Meteo and aviationweather.gov. Zero mock/AI data.
  */
 
-import { FieldValue } from "firebase-admin/firestore";
+let cachedFieldValue = null;
+async function getServerTimestamp() {
+  if (!cachedFieldValue) {
+    const mod = await import("firebase-admin/firestore");
+    cachedFieldValue = mod.FieldValue;
+  }
+  return cachedFieldValue.serverTimestamp();
+}
 
 export const STATIONS_20 = [
   // Europe (10)
@@ -274,7 +281,7 @@ export async function runDailyPreviousRunsWeights(db) {
             rmse: Number(s.rmse.toFixed(3)),
             sampleCount: s.sampleCount,
             mixBeatsBestSingle: false,
-            updatedAt: FieldValue.serverTimestamp(),
+            updatedAt: await getServerTimestamp(),
           });
           updated++;
         }

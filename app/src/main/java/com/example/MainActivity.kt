@@ -217,6 +217,9 @@ private fun AuthenticatedCyberWeatherApp(currentUserId: String) {
     val errorsState by viewModel.errorsState.collectAsStateWithLifecycle()
     val adapterHealthState by viewModel.adapterHealthState.collectAsStateWithLifecycle()
     val aggregatedForecastState by viewModel.aggregatedForecastState.collectAsStateWithLifecycle()
+    val jobRunsState by viewModel.jobRunsState.collectAsStateWithLifecycle()
+    val rejectedConfigsState by viewModel.rejectedConfigsState.collectAsStateWithLifecycle()
+    val locationLearningStatesState by viewModel.locationLearningStatesState.collectAsStateWithLifecycle()
     val subscribedTopic by viewModel.subscribedTopic.collectAsStateWithLifecycle()
     val topicStatusMessage by viewModel.topicStatusMessage.collectAsStateWithLifecycle()
     val fcmToken by viewModel.fcmToken.collectAsStateWithLifecycle()
@@ -429,7 +432,10 @@ private fun AuthenticatedCyberWeatherApp(currentUserId: String) {
                                 onSignOut = { performSignOut(credentialManager, scope) },
                                 adapterHealthState = adapterHealthState,
                                 modelVersionsState = modelVersionsState,
-                                auditLogsState = auditLogsState
+                                auditLogsState = auditLogsState,
+                                jobRunsState = jobRunsState,
+                                rejectedConfigsState = rejectedConfigsState,
+                                locationLearningStatesState = locationLearningStatesState
                             )
                         }
                     }

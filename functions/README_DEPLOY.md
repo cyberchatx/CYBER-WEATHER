@@ -75,7 +75,7 @@ firebase functions:secrets:set OPEN_METEO_API_KEY
 firebase deploy --only firestore:rules,functions
 ```
 
-Nach dem Deploy laufen automatisch 8 geplante Cloud Functions (Region `europe-west6`):
+Nach dem Deploy laufen automatisch 9 geplante Cloud Functions (Region `europe-west6`):
 
 | Funktion | Intervall | Aufgabe |
 |---|---|---|
@@ -84,8 +84,9 @@ Nach dem Deploy laufen automatisch 8 geplante Cloud Functions (Region `europe-we
 | `hourlyCollector` | stündlich | 20 Flughäfen weltweit (Open-Meteo + METAR `aviationweather.gov`) für „Unsere Trefferquote“ |
 | `dailyPreviousRunsWeights` | täglich 01:30 UTC | Open-Meteo Previous Runs API für Startgewichte & Bias-Korrektur |
 | `heartbeatWatchdog5m` | alle 5 Min. | Totmannschalter: Alarm an dich, falls > 15 Min. kein erfolgreicher Lauf erfolgt (30 Min. Cooldown) |
-| `multiSourceIngestHourly` | stündlich (`15 * * * *`) | Unabhängige Adapter (`open_meteo`, `met_norway`, `bright_sky_dwd`, `nws_gov`), Fallback, MAD-Ausreisser, idempotente Prognose-Speicherung & `adapter_health_server` |
-| `evaluateAndLearnCycle` | alle 6 h (`30 */6 * * *`) | Fehleranalyse über 4 Horizonte (`0_6h`, `6_24h`, `1_3d`, `4_7d`), gedämpftes Selbstlernen, 3-Zyklen-Schattenbetrieb & automatischer Rollback (> 5 % in 3 Zyklen) |
+| `multiSourceIngestHourly` | stündlich (`15 * * * *`) | Unabhängige Adapter je gerundetem Standort (`user_locations`, 0,1°), unveränderliche Speicherung von API- & Gesamtprognosen inkl. Lernversion & Bias-Anwendung |
+| `hourlyVerificationJob` | stündlich (`45 * * * *`) | Nächste echte Wetterstation (METAR) je Standort, abgelaufene Zielzeiten prüfen (nie doppelt dank `evaluations_server`), dauerhafte Fehlerhistorie inkl. Wetterlage |
+| `dailyLearningJob` | täglich (`0 2 * * *`) | Pro Standort aus voller Fehlerhistorie lernen, Backtest vor Schattenbetrieb, Rollback auf besten validierten Stand (`> 5 %` in 3 Zyklen), Fehlerdiagnose & Sperre verworfener Konfigurationen |
 | `compactOldDataDaily` | täglich 03:15 UTC | Verdichtet Roh-Fehlerdaten älter als 90 Tage in `error_rollups_server` zur Kostenbegrenzung |
 
 ---

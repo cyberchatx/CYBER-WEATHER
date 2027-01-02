@@ -119,6 +119,7 @@ export function aggregatePointForecasts({
     values: {},
     spread: {},
     outliers: {},
+    biasesApplied: {},
     effectiveWeights: {},
     confidencePct: 0,
     maxDataAgeMin: 0,
@@ -150,10 +151,21 @@ export function aggregatePointForecasts({
     for (const p of points) {
       let val = p[spec.key];
       if (!Number.isFinite(val)) continue;
-      const bias = biasesBySource?.[p.sourceId]?.[spec.key];
-      if (Number.isFinite(bias)) {
+      // Support both { [sourceId]: { [param]: bias } } and { [param]: { [sourceId]: bias } }
+      const rawBias = Number.isFinite(biasesBySource?.[p.sourceId]?.[spec.key])
+        ? biasesBySource[p.sourceId][spec.key]
+        : Number.isFinite(biasesBySource?.[spec.key]?.[p.sourceId])
+          ? biasesBySource[spec.key][p.sourceId]
+          : null;
+      if (Number.isFinite(rawBias)) {
         // Never apply negative additive bias correction to precipitation!
-        const effectiveBias = spec.allowNegBias ? bias : Math.min(0, bias);
+        const effectiveBias = spec.allowNegBias ? rawBias : Math.min(0, rawBias);
+        if (effectiveBias !== 0) {
+          out.biasesApplied[p.sourceId] = {
+            ...(out.biasesApplied[p.sourceId] || {}),
+            [spec.key]: Number(effectiveBias.toFixed(3)),
+          };
+        }
         val = val - effectiveBias;
       }
       val = Math.min(spec.clampMax, Math.max(spec.clampMin, val));

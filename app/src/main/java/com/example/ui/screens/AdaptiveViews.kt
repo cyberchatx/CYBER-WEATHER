@@ -53,8 +53,11 @@ import com.example.data.model.AdapterHealthRecord
 import com.example.data.model.AggregatedForecastRecord
 import com.example.data.model.AuditLogRecord
 import com.example.data.model.ErrorRecord
+import com.example.data.model.JobRunRecord
+import com.example.data.model.LocationLearningStateRecord
 import com.example.data.model.ModelForecastSeries
 import com.example.data.model.ModelVersionRecord
+import com.example.data.model.RejectedConfigRecord
 import com.example.data.model.StationDashboardState
 import com.example.ui.components.CyberFormatters
 import com.example.ui.theme.CyberAmber
@@ -903,11 +906,20 @@ fun AdaptiveSystemHealthCard(
     adapterHealthState: UiState<List<AdapterHealthRecord>>,
     modelVersionsState: UiState<List<ModelVersionRecord>>,
     auditLogsState: UiState<List<AuditLogRecord>>,
+    jobRunsState: UiState<List<JobRunRecord>> = UiState.Success(emptyList()),
+    rejectedConfigsState: UiState<List<RejectedConfigRecord>> = UiState.Success(emptyList()),
+    locationLearningStatesState: UiState<List<LocationLearningStateRecord>> = UiState.Success(emptyList()),
     modifier: Modifier = Modifier
 ) {
     val adapters = (adapterHealthState as? UiState.Success)?.data.orEmpty()
     val versions = (modelVersionsState as? UiState.Success)?.data.orEmpty()
     val logs = (auditLogsState as? UiState.Success)?.data.orEmpty()
+    val jobRuns = (jobRunsState as? UiState.Success)?.data.orEmpty()
+    val rejectedConfigs = (rejectedConfigsState as? UiState.Success)?.data.orEmpty()
+    val locStates = (locationLearningStatesState as? UiState.Success)?.data.orEmpty()
+    val latestByJob = remember(jobRuns) {
+        jobRuns.groupBy { it.jobId }.mapValues { (_, list) -> list.maxByOrNull { it.finishedAtEpochSec } }
+    }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -922,6 +934,57 @@ fun AdaptiveSystemHealthCard(
                 Icon(Icons.Rounded.Verified, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Adapter-Status, Versionen & Audit-Logs", style = MaterialTheme.typography.titleMedium, color = CyberTextPrimary)
+            }
+
+            // Job Runs & Comparisons Proof (per scheduled job)
+            SectionHeaderLabel("LETZTE JOB-LÄUFE & VERGLEICHE")
+            if (latestByJob.isEmpty()) {
+                Text(
+                    text = "Noch keine Läufe in job_runs_server — Cloud Functions müssen zuerst deployt werden.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberTextMuted
+                )
+            } else {
+                latestByJob.values.filterNotNull().sortedBy { it.jobId }.forEach { run ->
+                    Text(
+                        text = "• ${run.jobId}: ${run.status} · ${CyberFormatters.formatLocalTime(run.finishedAtEpochSec)} · Vergleiche: ${run.comparisonsCount} · Fehler: ${run.errorsSaved} · Aktiv: ${run.activeVersionId.ifBlank { "—" }}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                        color = if (run.status == "OK") CyberEmerald else if (run.status == "PARTIAL") CyberAmber else CyberCrimson
+                    )
+                }
+            }
+
+            if (locStates.isNotEmpty()) {
+                SectionHeaderLabel("STANDORT-LERNSTATUS & AKTIVE GEWICHTE")
+                locStates.take(4).forEach { ls ->
+                    val wSummary = ls.activeWeights.entries.sortedByDescending { it.value }
+                        .joinToString(", ") { "${it.key}=${(it.value * 100.0).roundToInt()}%" }
+                    Text(
+                        text = "• ${ls.locationId}: v=${ls.activeVersionId} · Gewichte: ${wSummary.ifBlank { "—" }} · Fehlerbasis: ${ls.totalErrorsAnalyzed} · Verworfen: ${ls.rejectedCount}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberTextSecondary
+                    )
+                    if (ls.lastDiagnosisSummary.isNotBlank()) {
+                        Text(
+                            text = "  Diagnose: ${ls.lastDiagnosisSummary}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberAmber
+                        )
+                    }
+                }
+            }
+
+            if (rejectedConfigs.isNotEmpty()) {
+                SectionHeaderLabel("VERWORFENE KONFIGURATIONEN (GESPERRT)")
+                rejectedConfigs.take(5).forEach { rc ->
+                    Text(
+                        text = "• ${rc.locationId} / ${rc.versionId.ifBlank { rc.fingerprint.take(8) }}: ${rc.reason}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberCrimson,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             // Adapter Health

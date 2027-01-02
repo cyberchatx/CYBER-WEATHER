@@ -212,6 +212,80 @@ class WeatherRepository(
         )
     }
 
+    fun observeJobRuns(limit: Long = 30): Flow<List<com.example.data.model.JobRunRecord>> = flow {
+        val uid = requireUserId()
+        val path = "job_runs_server"
+        emitAll(
+            db.collection(path)
+                .orderBy("finishedAtEpochSec", Query.Direction.DESCENDING)
+                .limit(limit)
+                .snapshots()
+                .map { snap -> snap.toObjects(com.example.data.model.JobRunRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeRejectedConfigs(limit: Long = 30): Flow<List<com.example.data.model.RejectedConfigRecord>> = flow {
+        val uid = requireUserId()
+        val path = "rejected_configs_server"
+        emitAll(
+            db.collection(path)
+                .orderBy("timestampEpochSec", Query.Direction.DESCENDING)
+                .limit(limit)
+                .snapshots()
+                .map { snap -> snap.toObjects(com.example.data.model.RejectedConfigRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    fun observeLocationLearningStates(): Flow<List<com.example.data.model.LocationLearningStateRecord>> = flow {
+        val uid = requireUserId()
+        val path = "location_learning_state_server"
+        emitAll(
+            db.collection(path)
+                .snapshots()
+                .map { snap -> snap.toObjects(com.example.data.model.LocationLearningStateRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error -> logFlowErrorAndRethrow(error, OperationType.LIST, path, uid) }
+        )
+    }
+
+    /**
+     * Saves the user's selected location rounded to 0.1° (~11 km privacy grid) into
+     * their private `user_locations/{uid}` document so scheduled Cloud Functions can
+     * fetch, verify, and learn for that location even when the app is closed.
+     */
+    fun saveRoundedUserLocation(
+        lat: Double,
+        lon: Double,
+        label: String,
+        countryCode: String,
+        region: String,
+        stationIcao: String? = null
+    ) {
+        val uid = auth.currentUser?.uid ?: return
+        val latRounded = kotlin.math.round(lat * 10.0) / 10.0
+        val lonRounded = kotlin.math.round(lon * 10.0) / 10.0
+        val ns = if (latRounded >= 0.0) "N" else "S"
+        val ew = if (lonRounded >= 0.0) "E" else "W"
+        val latStr = "%.1f".format(java.util.Locale.US, kotlin.math.abs(latRounded)).replace(".", "_")
+        val lonStr = "%.1f".format(java.util.Locale.US, kotlin.math.abs(lonRounded)).replace(".", "_")
+        val locationId = "LOC_${latStr}${ns}_${lonStr}${ew}"
+        val payload = hashMapOf<String, Any>(
+            "locationId" to locationId,
+            "latRounded" to latRounded,
+            "lonRounded" to lonRounded,
+            "enabled" to true,
+            "label" to label.trim().take(80),
+            "countryCode" to countryCode.uppercase().take(2),
+            "region" to region,
+            "updatedAtEpochSec" to (System.currentTimeMillis() / 1000L)
+        )
+        if (!stationIcao.isNullOrBlank() && stationIcao.length == 4) {
+            payload["stationIcao"] = stationIcao.uppercase()
+        }
+        db.collection("user_locations").document(uid).set(payload)
+    }
+
     private fun logFlowErrorAndRethrow(
         error: Throwable,
         op: OperationType,

@@ -13,6 +13,7 @@
  */
 
 import { angularErrorDeg } from "./aggregation.js";
+import { classifyWeatherRegime, configFingerprint } from "./diagnostics.js";
 
 export const LEARNING_DEFAULTS = {
   minSamples: 30,
@@ -33,6 +34,8 @@ export function computePairError({ forecast, observation, region, nowEpochSec = 
     locationId: forecast.locationId,
     region: region || forecast.region || observation.region || "EUROPE",
     horizonBucket: forecast.horizonBucket,
+    modelVersionId: forecast.modelVersionId || "",
+    weatherRegime: classifyWeatherRegime(observation),
     forecastIssuedEpochSec: forecast.issuedEpochSec,
     validEpochSec: forecast.validEpochSec,
     obsEpochSec: observation.obsEpochSec,
@@ -211,12 +214,14 @@ export function computeLearnedWeights({
   sourceIds,
   statsBySource = {},
   previousWeights = {},
+  failurePenalties = {},
+  rejectedFingerprints = new Set(),
   parameter = "temperatureC",
   config = {},
 }) {
   const cfg = { ...LEARNING_DEFAULTS, ...config };
   const unique = Array.from(new Set(sourceIds)).filter(Boolean);
-  if (unique.length === 0) return { weights: {}, biases: {}, usedLearning: false, reason: "Keine Quellen." };
+  if (unique.length === 0) return { weights: {}, biases: {}, fingerprint: "", usedLearning: false, blockedByRejectedHistory: false, reason: "Keine Quellen." };
 
   const equalW = 1 / unique.length;
   const equalMap = {};
@@ -228,22 +233,25 @@ export function computeLearnedWeights({
     return {
       weights: equalMap,
       biases: {},
+      fingerprint: configFingerprint(equalMap, {}),
       usedLearning: false,
+      blockedByRejectedHistory: false,
       reason: `Zu wenige Messungen (< ${cfg.minSamples} pro Quelle) — Gleichgewichtung aktiv.`,
     };
   }
 
-  // Raw inverse-error target weights
+  // Raw inverse-error target weights (amplified by post-rollback failurePenalties when present)
   const inv = {};
   const biases = {};
   for (const s of unique) {
     const st = statsBySource[s];
-    const errVal = parameter === "precipProbPct"
+    const baseErr = parameter === "precipProbPct"
       ? (st.brierScore ?? st.mae ?? 0.25)
       : parameter === "windDirectionDeg"
         ? (st.windAngleErrorDeg ?? st.mae ?? 45)
         : (st.mae ?? 1);
-    inv[s] = 1 / Math.max(errVal, 0.05);
+    const penalty = Number.isFinite(failurePenalties[s]) && failurePenalties[s] > 0 ? failurePenalties[s] : 1.0;
+    inv[s] = 1 / Math.max(baseErr * penalty, 0.05);
 
     if (Number.isFinite(st.bias) && parameter !== "precipMm" && parameter !== "precipProbPct" && parameter !== "windDirectionDeg") {
       biases[s] = Math.round(st.bias * cfg.biasShrinkage * 1000) / 1000;
@@ -269,13 +277,62 @@ export function computeLearnedWeights({
     stepped[s] = Math.min(boundsByKey[s].max, Math.max(boundsByKey[s].min, rawTargets[s]));
   }
 
-  const bounded = clampAndRenormalize(stepped, boundsByKey);
+  let bounded = clampAndRenormalize(stepped, boundsByKey);
+  const biasEnvelope = { [parameter]: biases };
+  let fp = configFingerprint(bounded, biasEnvelope);
+  let blockedByRejectedHistory = false;
+
+  // If this exact candidate configuration was previously rejected/rolled back, damp 50% back toward previousWeights
+  if (rejectedFingerprints && rejectedFingerprints.has(fp)) {
+    blockedByRejectedHistory = true;
+    const damped = {};
+    for (const s of unique) {
+      const prev = Number.isFinite(previousWeights[s]) ? previousWeights[s] : equalW;
+      damped[s] = prev + (bounded[s] - prev) * 0.5;
+    }
+    const candidate2 = clampAndRenormalize(damped, boundsByKey);
+    const fp2 = configFingerprint(candidate2, biasEnvelope);
+    if (!rejectedFingerprints.has(fp2)) {
+      bounded = candidate2;
+      fp = fp2;
+    } else {
+      return {
+        weights: previousWeights && Object.keys(previousWeights).length > 0 ? previousWeights : equalMap,
+        biases: {},
+        fingerprint: configFingerprint(previousWeights, {}),
+        usedLearning: false,
+        blockedByRejectedHistory: true,
+        reason: `Kandidat übersprungen: Konfiguration (${fp}) wurde bereits früher verworfen/zurückgerollt.`,
+      };
+    }
+  }
+
   return {
     weights: bounded,
     biases,
+    fingerprint: fp,
     usedLearning: true,
-    reason: `Inverse Fehlergewichtung (N >= ${cfg.minSamples}, Min ${Math.round(cfg.minWeight * 100)}%, Max ${Math.round(cfg.maxWeight * 100)}%, max ±${Math.round(cfg.maxStepDelta * 100)} PP/Zyklus).`,
+    blockedByRejectedHistory,
+    reason: blockedByRejectedHistory
+      ? `Abgewandelter Kandidat (verworfenes Muster vermieden, N >= ${cfg.minSamples}, max ±${Math.round(cfg.maxStepDelta * 100)} PP).`
+      : `Inverse Fehlergewichtung (N >= ${cfg.minSamples}, Min ${Math.round(cfg.minWeight * 100)}%, Max ${Math.round(cfg.maxWeight * 100)}%, max ±${Math.round(cfg.maxStepDelta * 100)} PP/Zyklus).`,
   };
+}
+
+/**
+ * Selects the BEST validated version (lowest verified baselineError) among previously
+ * validated versions — never blindly picking the most recent if an older one was better.
+ */
+export function pickBestValidatedVersion(versions = []) {
+  const validated = versions.filter(
+    (v) => v && v.status === "VALIDATED_PREVIOUS" && Number.isFinite(v.baselineError)
+  );
+  if (validated.length > 0) {
+    return [...validated].sort((a, b) => a.baselineError - b.baselineError)[0];
+  }
+  const fallback = versions.filter((v) => v && v.status === "VALIDATED_PREVIOUS");
+  if (fallback.length === 0) return null;
+  return [...fallback].sort((a, b) => (b.demotedAtEpochSec || 0) - (a.demotedAtEpochSec || 0))[0];
 }
 
 /**

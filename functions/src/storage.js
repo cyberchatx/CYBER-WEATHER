@@ -46,36 +46,111 @@ export function errorDocId(errRecord) {
   );
 }
 
-export async function saveForecastPointsIdempotent(db, points) {
+export async function saveForecastPointsIdempotent(db, points, opts = {}) {
   let saved = 0;
   let dup = 0;
   for (const pt of points) {
-    const res = await createImmutable(db, "forecasts_server", forecastDocId(pt), pt);
+    const res = await createImmutable(db, "forecasts_server", forecastDocId(pt), pt, opts);
     if (res === "SAVED") saved++;
     else dup++;
   }
   return { saved, dup };
 }
 
-export async function saveErrorRecordsIdempotent(db, records) {
+export function aggregatedForecastArchiveId(agg) {
+  return sanitizeDocId(`${agg.locationId}_${agg.modelVersionId || "v0"}_${agg.issuedEpochSec}_${agg.validEpochSec}`);
+}
+
+/**
+ * Permanently archives an aggregated forecast (NEVER overwrites previous forecasts).
+ */
+export async function saveAggregatedForecastImmutable(db, agg, opts = {}) {
+  return createImmutable(db, "aggregated_forecasts_archive_server", aggregatedForecastArchiveId(agg), agg, opts);
+}
+
+/**
+ * Records an immutable receipt marking a forecast document as evaluated so the
+ * exact same forecast is NEVER scored twice — while keeping the forecast document immutable.
+ */
+export async function createEvaluationReceiptIdempotent(db, forecastDocIdStr, payload, opts = {}) {
+  return createImmutable(db, "evaluations_server", sanitizeDocId(forecastDocIdStr), payload, opts);
+}
+
+export async function saveRejectedConfig(db, { locationId, fingerprint, versionId, weights, biases, reason, diagnosis, timestampEpochSec }, opts = {}) {
+  const id = sanitizeDocId(`${locationId}_${fingerprint}`);
+  return createImmutable(
+    db,
+    "rejected_configs_server",
+    id,
+    {
+      locationId,
+      fingerprint,
+      versionId: versionId || "",
+      weights: weights || {},
+      biases: biases || {},
+      reason: String(reason || "").slice(0, 500),
+      diagnosisSummary: diagnosis?.summary || "",
+      timestampEpochSec: timestampEpochSec || Math.floor(Date.now() / 1000),
+    },
+    opts
+  );
+}
+
+export async function saveJobRunRecord(db, jobId, payload, opts = {}) {
+  const ts = payload.finishedAtEpochSec || Math.floor(Date.now() / 1000);
+  const runDocId = sanitizeDocId(`${jobId}_${ts}`);
+  const summary = {
+    jobId,
+    status: payload.status || "OK",
+    locationsProcessed: Number(payload.locationsProcessed || 0),
+    forecastsSaved: Number(payload.forecastsSaved || 0),
+    comparisonsCount: Number(payload.comparisonsCount || 0),
+    errorsSaved: Number(payload.errorsSaved || 0),
+    duplicatesSkipped: Number(payload.duplicatesSkipped || 0),
+    activeVersionId: payload.activeVersionId || "",
+    action: payload.action || "",
+    lastError: String(payload.lastError || "").slice(0, 300),
+    detail: String(payload.detail || "").slice(0, 300),
+    finishedAtEpochSec: ts,
+    finishedAtUtc: new Date(ts * 1000).toISOString(),
+  };
+  await createImmutable(db, "job_runs_server", runDocId, summary, opts);
+  const tsField = await getServerTimestamp(opts.serverTimestampFn);
+  await db.collection("system_heartbeats_server").doc(sanitizeDocId(jobId)).set(
+    {
+      lastAttemptEpochSec: ts,
+      ...(summary.status !== "ERROR" ? { lastSuccessEpochSec: ts } : {}),
+      lastStatus: summary.status,
+      lastDetail: summary.detail || summary.lastError,
+      comparisonsCount: summary.comparisonsCount,
+      locationsProcessed: summary.locationsProcessed,
+      activeVersionId: summary.activeVersionId,
+      updatedAt: tsField,
+    },
+    { merge: true }
+  );
+  return summary;
+}
+
+export async function saveErrorRecordsIdempotent(db, records, opts = {}) {
   let saved = 0;
   let dup = 0;
   for (const rec of records) {
-    const res = await createImmutable(db, "errors_server", errorDocId(rec), rec);
+    const res = await createImmutable(db, "errors_server", errorDocId(rec), rec, opts);
     if (res === "SAVED") saved++;
     else dup++;
   }
   return { saved, dup };
 }
 
-export async function appendAuditLog(db, logEntry) {
+export async function appendAuditLog(db, logEntry, opts = {}) {
   const ts = logEntry.timestampEpochSec || Math.floor(Date.now() / 1000);
-  const id = sanitizeDocId(`${logEntry.eventType || "EVENT"}_${ts}_${logEntry.toVersionId || logEntry.sourceId || "sys"}`);
+  const id = sanitizeDocId(`${logEntry.eventType || "EVENT"}_${ts}_${logEntry.toVersionId || logEntry.locationId || logEntry.sourceId || "sys"}`);
   await createImmutable(db, "logs_server", id, {
     ...logEntry,
     timestampEpochSec: ts,
     timestampUtc: new Date(ts * 1000).toISOString(),
-  });
+  }, opts);
   return id;
 }
 

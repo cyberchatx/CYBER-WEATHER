@@ -16,6 +16,8 @@ import com.example.data.model.CollectionRun
 import com.example.data.model.ErrorRecord
 import com.example.data.model.ForecastRecord
 import com.example.data.model.GeocodedPlace
+import com.example.data.model.JobRunRecord
+import com.example.data.model.LocationLearningStateRecord
 import com.example.data.model.LocationTarget
 import com.example.data.model.MixForecastRecord
 import com.example.data.model.ModelSourceBasis
@@ -23,6 +25,7 @@ import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ModelWeightSnapshot
 import com.example.data.model.ObservationRecord
 import com.example.data.model.Region
+import com.example.data.model.RejectedConfigRecord
 import com.example.data.model.RiskCellSnapshot
 import com.example.data.model.SloganEvaluation
 import com.example.data.model.StationDashboardState
@@ -186,6 +189,21 @@ class WeatherViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
+    val jobRunsState: StateFlow<UiState<List<JobRunRecord>>> = repository.observeJobRuns()
+        .map<List<JobRunRecord>, UiState<List<JobRunRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("jobRuns", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val rejectedConfigsState: StateFlow<UiState<List<RejectedConfigRecord>>> = repository.observeRejectedConfigs()
+        .map<List<RejectedConfigRecord>, UiState<List<RejectedConfigRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("rejectedConfigs", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
+    val locationLearningStatesState: StateFlow<UiState<List<LocationLearningStateRecord>>> = repository.observeLocationLearningStates()
+        .map<List<LocationLearningStateRecord>, UiState<List<LocationLearningStateRecord>>> { UiState.Success(it) }
+        .catch { err -> emit(unwrapFlowError("locationLearningStates", err)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+
     // Backwards-compatible alias pointing at server runs
     val recentRunsState: StateFlow<UiState<List<CollectionRun>>> = serverRunsState
 
@@ -297,6 +315,14 @@ class WeatherViewModel(
 
     fun selectStation(station: AirportStation) {
         _selectedTarget.value = LocationTarget.Station(station)
+        repository.saveRoundedUserLocation(
+            lat = station.lat,
+            lon = station.lon,
+            label = "${station.city} (${station.icao})",
+            countryCode = station.countryCode,
+            region = station.region.name,
+            stationIcao = station.icao
+        )
         refreshSelectedLocation()
     }
 
@@ -310,6 +336,14 @@ class WeatherViewModel(
             lat = place.lat,
             lon = place.lon,
             region = region
+        )
+        repository.saveRoundedUserLocation(
+            lat = place.lat,
+            lon = place.lon,
+            label = place.label,
+            countryCode = place.countryCode,
+            region = region.name,
+            stationIcao = null
         )
         _searchResults.value = emptyList()
         refreshSelectedLocation()

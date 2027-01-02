@@ -53,9 +53,12 @@ import com.example.data.model.AuditLogRecord
 import com.example.data.model.CollectionGap
 import com.example.data.model.CollectionRun
 import com.example.data.model.ForecastRecord
+import com.example.data.model.JobRunRecord
+import com.example.data.model.LocationLearningStateRecord
 import com.example.data.model.MixForecastRecord
 import com.example.data.model.ModelVersionRecord
 import com.example.data.model.ObservationRecord
+import com.example.data.model.RejectedConfigRecord
 import com.example.data.model.StationRegistry
 import com.example.data.model.SystemHeartbeat
 import com.example.data.model.VerificationConfig
@@ -99,6 +102,9 @@ fun StatusScreen(
     adapterHealthState: UiState<List<AdapterHealthRecord>> = UiState.Success(emptyList()),
     modelVersionsState: UiState<List<ModelVersionRecord>> = UiState.Success(emptyList()),
     auditLogsState: UiState<List<AuditLogRecord>> = UiState.Success(emptyList()),
+    jobRunsState: UiState<List<JobRunRecord>> = UiState.Success(emptyList()),
+    rejectedConfigsState: UiState<List<RejectedConfigRecord>> = UiState.Success(emptyList()),
+    locationLearningStatesState: UiState<List<LocationLearningStateRecord>> = UiState.Success(emptyList()),
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
@@ -265,7 +271,10 @@ fun StatusScreen(
             AdaptiveSystemHealthCard(
                 adapterHealthState = adapterHealthState,
                 modelVersionsState = modelVersionsState,
-                auditLogsState = auditLogsState
+                auditLogsState = auditLogsState,
+                jobRunsState = jobRunsState,
+                rejectedConfigsState = rejectedConfigsState,
+                locationLearningStatesState = locationLearningStatesState
             )
         }
 

@@ -393,6 +393,52 @@ data class AggregatedForecastRecord(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class JobRunRecord(
+    @DocumentId val id: String = "",
+    val jobId: String = "",
+    val status: String = "",
+    val locationsProcessed: Long = 0L,
+    val forecastsSaved: Long = 0L,
+    val comparisonsCount: Long = 0L,
+    val errorsSaved: Long = 0L,
+    val duplicatesSkipped: Long = 0L,
+    val activeVersionId: String = "",
+    val action: String = "",
+    val lastError: String = "",
+    val detail: String = "",
+    val finishedAtEpochSec: Long = 0L,
+    val finishedAtUtc: String = ""
+)
+
+@Keep
+@IgnoreExtraProperties
+data class RejectedConfigRecord(
+    @DocumentId val id: String = "",
+    val locationId: String = "",
+    val fingerprint: String = "",
+    val versionId: String = "",
+    val reason: String = "",
+    val diagnosisSummary: String = "",
+    val timestampEpochSec: Long = 0L
+)
+
+@Keep
+@IgnoreExtraProperties
+data class LocationLearningStateRecord(
+    @DocumentId val id: String = "",
+    val locationId: String = "",
+    val activeVersionId: String = "",
+    val activeWeights: Map<String, Double> = emptyMap(),
+    val shadowVersionId: String = "",
+    val lastRollbackEpochSec: Long = 0L,
+    val lastRollbackReason: String = "",
+    val lastDiagnosisSummary: String = "",
+    val rejectedCount: Long = 0L,
+    val totalErrorsAnalyzed: Long = 0L
+)
+
 // --- Live Transient Domain Models ---
 
 data class HourlyForecastPoint(
